@@ -1,311 +1,148 @@
 import * as THREE from 'three';
 import {
   buildParametricGeometry,
+  mergeTransformedGeometries,
   smoothRange,
   easeOutCubic,
   easeOutBack,
 } from './geometryUtils.js';
 
 /**
- * Builds the exact 3-layer Vintage Newspaper Kraft Wrapping ("Original Graphing Collection" / "GravurePrint")
- * and the multi-loop Pink & Champagne-Gold Pinstripe Satin Pull-Bow Ribbon from the first-date photograph.
+ * Mobile-optimized Vintage Newspaper Kraft Wrapping & Pink-Gold Satin Pull-Bow:
+ * Merges each layer into single batched meshes -> Only 4 draw calls total instead of 40!
  */
 export function createBouquetWrapping(textures) {
   const root = new THREE.Group();
-  root.userData.species = 'wrapping';
 
-  const paperMat = new THREE.MeshPhysicalMaterial({
-    map: textures.newspaper.map,
-    bumpMap: textures.newspaper.bumpMap,
-    bumpScale: 0.008,
-    roughness: 0.82,
+  const paperMat = new THREE.MeshLambertMaterial({
+    map: textures.newspaper,
+    side: THREE.DoubleSide,
+  });
+
+  const ribbonMat = new THREE.MeshStandardMaterial({
+    map: textures.ribbon,
+    roughness: 0.42,
     metalness: 0.0,
-    sheen: 0.14,
-    sheenRoughness: 0.85,
-    sheenColor: new THREE.Color('#efe2c8'),
+    emissive: new THREE.Color('#2b0f1d'),
     side: THREE.DoubleSide,
   });
 
-  const ribbonMat = new THREE.MeshPhysicalMaterial({
-    map: textures.ribbon.map,
-    metalnessMap: textures.ribbon.metalnessMap,
-    metalness: 0.72,
-    roughness: 0.28,
-    sheen: 0.85,
-    sheenRoughness: 0.32,
-    sheenColor: new THREE.Color('#ffd9ec'),
-    clearcoat: 0.22,
-    clearcoatRoughness: 0.28,
-    side: THREE.DoubleSide,
-  });
+  const dummy = new THREE.Object3D();
 
-  const animatedSheets = [];
-  const waistCenter = new THREE.Vector3(0.0, -0.78, 0.26);
-
-  // ============================================================================
-  // LAYER A: TALL BACK NEWSPAPER FAN & DIAGONAL WINGS (Behind the flowers & crown)
-  // ============================================================================
+  // 1. TALL BACK NEWSPAPER FAN (Merged into 1 single Mesh!)
   const backPanels = [
-    // Tall center-left vertical newspaper sheet ("Knowledge Center")
-    {
-      pos: new THREE.Vector3(-0.34, -0.62, 0.02),
-      rot: new THREE.Euler(-0.08, 0.10, 0.09),
-      widthTop: 1.25,
-      widthBot: 0.36,
-      height: 3.12,
-      cup: 0.22,
-      wave: 0.045,
-      delay: 0.0,
-    },
-    // Tall center-right vertical newspaper sheet ("Graphing Coll")
-    {
-      pos: new THREE.Vector3(0.32, -0.62, 0.0),
-      rot: new THREE.Euler(-0.09, -0.08, -0.07),
-      widthTop: 1.28,
-      widthBot: 0.36,
-      height: 3.16,
-      cup: 0.22,
-      wave: 0.04,
-      delay: 0.05,
-    },
-    // Sweeping Right Diagonal Wing ("Original Graphing Collection" angled sheet!)
-    {
-      pos: new THREE.Vector3(0.28, -0.66, 0.12),
-      rot: new THREE.Euler(-0.04, -0.26, -0.44),
-      widthTop: 1.22,
-      widthBot: 0.32,
-      height: 2.78,
-      cup: 0.28,
-      wave: 0.05,
-      delay: 0.10,
-    },
-    // Left Angled Wing behind left lily
-    {
-      pos: new THREE.Vector3(-0.26, -0.66, 0.12),
-      rot: new THREE.Euler(-0.03, 0.28, 0.42),
-      widthTop: 1.15,
-      widthBot: 0.32,
-      height: 2.62,
-      cup: 0.26,
-      wave: 0.05,
-      delay: 0.12,
-    },
+    { pos: [-0.34, -0.62, 0.02], rot: [-0.08, 0.10, 0.09], wTop: 1.25, wBot: 0.36, h: 3.12, cup: 0.22, wave: 0.045 },
+    { pos: [0.32, -0.62, 0.0], rot: [-0.09, -0.08, -0.07], wTop: 1.28, wBot: 0.36, h: 3.16, cup: 0.22, wave: 0.04 },
+    { pos: [0.28, -0.66, 0.12], rot: [-0.04, -0.26, -0.44], wTop: 1.22, wBot: 0.32, h: 2.78, cup: 0.28, wave: 0.05 },
+    { pos: [-0.26, -0.66, 0.12], rot: [-0.03, 0.28, 0.42], wTop: 1.15, wBot: 0.32, h: 2.62, cup: 0.26, wave: 0.05 },
   ];
 
-  backPanels.forEach((cfg) => {
-    const geo = buildCurvedSheetGeometry(cfg.widthBot, cfg.widthTop, cfg.height, cfg.cup, cfg.wave);
-    const mesh = new THREE.Mesh(geo, paperMat);
-    mesh.castShadow = true;
-    mesh.receiveShadow = true;
-    mesh.position.copy(cfg.pos);
-    mesh.rotation.copy(cfg.rot);
-    root.add(mesh);
-
-    animatedSheets.push({
-      mesh,
-      targetRot: cfg.rot.clone(),
-      targetScale: new THREE.Vector3(1, 1, 1),
-      delay: cfg.delay,
-      kind: 'sheet',
-    });
+  const backParts = backPanels.map((cfg) => {
+    dummy.position.set(...cfg.pos);
+    dummy.rotation.set(...cfg.rot);
+    dummy.scale.set(1, 1, 1);
+    dummy.updateMatrix();
+    return {
+      geometry: buildCurvedSheetGeometry(cfg.wBot, cfg.wTop, cfg.h, cfg.cup, cfg.wave),
+      matrix: dummy.matrix.clone(),
+    };
   });
+  const backMesh = new THREE.Mesh(mergeTransformedGeometries(backParts, true, false), paperMat);
+  root.add(backMesh);
 
-  // ============================================================================
-  // LAYER B: MID-COLLAR ROLLED CORNET CONES & FOLDED U-CUFFS CRADLING FRONT FLOWERS
-  // ============================================================================
-  // 1. Rolled cornet cones angling out on left & right (visible under left lily & lower-right rose!)
+  // 2. MID-COLLAR CORNET CONES & FRONT FOLDED U-CUFFS (Merged into 1 single Mesh!)
+  const collarParts = [];
   const sideCones = [
-    // Left upper rolled newspaper cone ("Capital")
-    {
-      pos: new THREE.Vector3(-0.26, -0.68, 0.28),
-      rot: new THREE.Euler(0.24, 0.15, 0.88),
-      rBot: 0.055,
-      rTop: 0.21,
-      len: 1.38,
-      delay: 0.14,
-    },
-    // Left lower stacked rolled newspaper cone ("aph...")
-    {
-      pos: new THREE.Vector3(-0.28, -0.74, 0.34),
-      rot: new THREE.Euler(0.32, 0.18, 1.04),
-      rBot: 0.055,
-      rTop: 0.20,
-      len: 1.26,
-      delay: 0.17,
-    },
-    // Right prominent rolled newspaper cone ("igin...") angling out under lower-right cream rose
-    {
-      pos: new THREE.Vector3(0.24, -0.70, 0.28),
-      rot: new THREE.Euler(0.26, -0.14, -0.92),
-      rBot: 0.06,
-      rTop: 0.22,
-      len: 1.48,
-      delay: 0.16,
-    },
-    // Inner structural wrap cone enclosing stems seamlessly inside the bouquet (tucked cleanly behind front flowers)
-    {
-      pos: new THREE.Vector3(0.0, -0.80, 0.22),
-      rot: new THREE.Euler(0.12, 0.0, 0.0),
-      rBot: 0.16,
-      rTop: 0.54,
-      len: 0.80,
-      delay: 0.06,
-    },
+    { pos: [-0.26, -0.68, 0.28], rot: [0.24, 0.15, 0.88], rBot: 0.055, rTop: 0.21, len: 1.38 },
+    { pos: [-0.28, -0.74, 0.34], rot: [0.32, 0.18, 1.04], rBot: 0.055, rTop: 0.20, len: 1.26 },
+    { pos: [0.24, -0.70, 0.28], rot: [0.26, -0.14, -0.92], rBot: 0.06, rTop: 0.22, len: 1.48 },
+    { pos: [0.0, -0.80, 0.22], rot: [0.12, 0.0, 0.0], rBot: 0.16, rTop: 0.54, len: 0.80 },
   ];
-
   sideCones.forEach((cfg) => {
-    const geo = buildRolledPaperConeGeometry(cfg.rBot, cfg.rTop, cfg.len, 1.28);
-    const mesh = new THREE.Mesh(geo, paperMat);
-    mesh.castShadow = true;
-    mesh.receiveShadow = true;
-    mesh.position.copy(cfg.pos);
-    mesh.rotation.copy(cfg.rot);
-    root.add(mesh);
-
-    animatedSheets.push({
-      mesh,
-      targetRot: cfg.rot.clone(),
-      targetScale: new THREE.Vector3(1, 1, 1),
-      delay: cfg.delay,
-      kind: 'cone',
+    dummy.position.set(...cfg.pos);
+    dummy.rotation.set(...cfg.rot);
+    dummy.updateMatrix();
+    collarParts.push({
+      geometry: buildRolledPaperConeGeometry(cfg.rBot, cfg.rTop, cfg.len, 1.25),
+      matrix: dummy.matrix.clone(),
     });
   });
 
-  // 2. Front sculptural folded U-loop cuffs cradling right underneath the two White Gerberas & above the Pink Bow!
   const frontCuffs = [
-    // Left folded cuff loop
-    {
-      pos: new THREE.Vector3(-0.36, -0.78, 0.38),
-      rot: new THREE.Euler(0.68, -0.24, 0.44),
-      width: 0.54,
-      height: 0.54,
-      foldRadius: 0.19,
-      delay: 0.20,
-    },
-    // Center prominent folded cuff loop right above the pink bow & cleanly underneath center-right Gerbera!
-    {
-      pos: new THREE.Vector3(-0.02, -0.78, 0.42),
-      rot: new THREE.Euler(0.68, 0.06, 0.03),
-      width: 0.56,
-      height: 0.52,
-      foldRadius: 0.18,
-      delay: 0.23,
-    },
-    // Right swept folded cuff loop flaring out below right rose
-    {
-      pos: new THREE.Vector3(0.34, -0.78, 0.38),
-      rot: new THREE.Euler(0.66, 0.26, -0.54),
-      width: 0.58,
-      height: 0.66,
-      foldRadius: 0.19,
-      delay: 0.25,
-    },
+    { pos: [-0.36, -0.78, 0.38], rot: [0.68, -0.24, 0.44], w: 0.54, h: 0.54, r: 0.19 },
+    { pos: [-0.02, -0.78, 0.42], rot: [0.68, 0.06, 0.03], w: 0.56, h: 0.52, r: 0.18 },
+    { pos: [0.34, -0.78, 0.38], rot: [0.66, 0.26, -0.54], w: 0.58, h: 0.66, r: 0.19 },
   ];
-
   frontCuffs.forEach((cfg) => {
-    const geo = buildFoldedCuffLoopGeometry(cfg.width, cfg.height, cfg.foldRadius);
-    const mesh = new THREE.Mesh(geo, paperMat);
-    mesh.castShadow = true;
-    mesh.receiveShadow = true;
-    mesh.position.copy(cfg.pos);
-    mesh.rotation.copy(cfg.rot);
-    root.add(mesh);
-
-    animatedSheets.push({
-      mesh,
-      targetRot: cfg.rot.clone(),
-      targetScale: new THREE.Vector3(1, 1, 1),
-      delay: cfg.delay,
-      kind: 'cuff',
+    dummy.position.set(...cfg.pos);
+    dummy.rotation.set(...cfg.rot);
+    dummy.updateMatrix();
+    collarParts.push({
+      geometry: buildFoldedCuffLoopGeometry(cfg.w, cfg.h, cfg.r),
+      matrix: dummy.matrix.clone(),
     });
   });
 
-  // ============================================================================
-  // LAYER C: LOWER HANGING FLUTED SKIRT OF 7 ROLLED NEWSPAPER CONES (Below waist)
-  // ============================================================================
+  const collarPivot = new THREE.Group();
+  collarPivot.position.set(0, -0.76, 0.32);
+  const collarOffsetMat = new THREE.Matrix4().makeTranslation(0, 0.76, -0.32);
+  collarParts.forEach((p) => p.matrix.premultiply(collarOffsetMat));
+  const collarMesh = new THREE.Mesh(mergeTransformedGeometries(collarParts, true, false), paperMat);
+  collarPivot.add(collarMesh);
+  root.add(collarPivot);
+
+  // 3. LOWER FLUTED SKIRT OF 7 ROLLED NEWSPAPER TUBES (Merged into 1 single Mesh!)
   const lowerRolls = [
-    // Front-center-right prominent vertical cylinder ("GravurePrint")
-    { pos: new THREE.Vector3(0.08, -0.78, 0.38), rot: new THREE.Euler(0.06, 0.2, 0.04), rTop: 0.09, rBot: 0.17, len: 1.56, delay: 0.08 },
-    // Front-center-left prominent vertical cylinder ("al Graphing")
-    { pos: new THREE.Vector3(-0.14, -0.78, 0.36), rot: new THREE.Euler(0.05, -0.35, -0.09), rTop: 0.09, rBot: 0.175, len: 1.52, delay: 0.10 },
-    // Mid-left angled roll
-    { pos: new THREE.Vector3(-0.22, -0.78, 0.28), rot: new THREE.Euler(0.02, -0.7, -0.26), rTop: 0.085, rBot: 0.165, len: 1.44, delay: 0.12 },
-    // Outer-left flared roll
-    { pos: new THREE.Vector3(-0.24, -0.78, 0.20), rot: new THREE.Euler(-0.04, -1.1, -0.40), rTop: 0.08, rBot: 0.155, len: 1.34, delay: 0.14 },
-    // Mid-right angled roll
-    { pos: new THREE.Vector3(0.20, -0.78, 0.30), rot: new THREE.Euler(0.03, 0.65, 0.25), rTop: 0.085, rBot: 0.165, len: 1.48, delay: 0.12 },
-    // Outer-right flared roll
-    { pos: new THREE.Vector3(0.24, -0.78, 0.20), rot: new THREE.Euler(-0.04, 1.15, 0.38), rTop: 0.08, rBot: 0.15, len: 1.36, delay: 0.15 },
-    // Back skirt support cone
-    { pos: new THREE.Vector3(0.0, -0.78, 0.14), rot: new THREE.Euler(-0.14, 3.1, 0.0), rTop: 0.15, rBot: 0.34, len: 1.42, delay: 0.06 },
+    { pos: [0.08, -0.78, 0.38], rot: [0.06, 0.2, 0.04], rTop: 0.09, rBot: 0.17, len: 1.56 },
+    { pos: [-0.14, -0.78, 0.36], rot: [0.05, -0.35, -0.09], rTop: 0.09, rBot: 0.175, len: 1.52 },
+    { pos: [-0.22, -0.78, 0.28], rot: [0.02, -0.7, -0.26], rTop: 0.085, rBot: 0.165, len: 1.44 },
+    { pos: [-0.24, -0.78, 0.20], rot: [-0.04, -1.1, -0.40], rTop: 0.08, rBot: 0.155, len: 1.34 },
+    { pos: [0.20, -0.78, 0.30], rot: [0.03, 0.65, 0.25], rTop: 0.085, rBot: 0.165, len: 1.48 },
+    { pos: [0.24, -0.78, 0.20], rot: [-0.04, 1.15, 0.38], rTop: 0.08, rBot: 0.15, len: 1.36 },
+    { pos: [0.0, -0.78, 0.14], rot: [-0.14, 3.1, 0.0], rTop: 0.15, rBot: 0.34, len: 1.42 },
   ];
 
-  lowerRolls.forEach((cfg) => {
-    const geo = buildHangingRolledTubeGeometry(cfg.rTop, cfg.rBot, cfg.len, 1.22);
-    const mesh = new THREE.Mesh(geo, paperMat);
-    mesh.castShadow = true;
-    mesh.receiveShadow = true;
-    mesh.position.copy(cfg.pos);
-    mesh.rotation.copy(cfg.rot);
-    root.add(mesh);
-
-    animatedSheets.push({
-      mesh,
-      targetRot: cfg.rot.clone(),
-      targetScale: new THREE.Vector3(1, 1, 1),
-      delay: cfg.delay,
-      kind: 'skirt',
-    });
+  const skirtPivot = new THREE.Group();
+  skirtPivot.position.set(0, -0.78, 0.26);
+  const skirtOffset = new THREE.Matrix4().makeTranslation(0, 0.78, -0.26);
+  const skirtParts = lowerRolls.map((cfg) => {
+    dummy.position.set(...cfg.pos);
+    dummy.rotation.set(...cfg.rot);
+    dummy.updateMatrix();
+    const m = dummy.matrix.clone().premultiply(skirtOffset);
+    return {
+      geometry: buildHangingRolledTubeGeometry(cfg.rTop, cfg.rBot, cfg.len, 1.22),
+      matrix: m,
+    };
   });
+  const skirtMesh = new THREE.Mesh(mergeTransformedGeometries(skirtParts, true, false), paperMat);
+  skirtPivot.add(skirtMesh);
+  root.add(skirtPivot);
 
-  // ============================================================================
-  // PINK & GOLD PINSTRIPE SATIN PULL-BOW RIBBON AT THE WAIST
-  // ============================================================================
-  const bowGroup = createPinkGoldPullBow(ribbonMat);
-  bowGroup.position.set(-0.04, -0.79, 0.55);
-  root.add(bowGroup);
+  // 4. PINK & GOLD PINSTRIPE SATIN PULL-BOW + WAIST BAND (Merged into 1 single Mesh!)
+  const bowPivot = createMergedPinkGoldPullBow(ribbonMat);
+  bowPivot.position.set(-0.04, -0.79, 0.55);
+  root.add(bowPivot);
 
-  // Waist cinch band wrapping around the newspaper waist
-  const waistBandGeo = buildParametricGeometry(
-    (u, v, target) => {
-      const ang = u * Math.PI * 2;
-      const rx = 0.28;
-      const rz = 0.23;
-      const y = (v - 0.5) * 0.095;
-      target.set(Math.cos(ang) * rx, y, Math.sin(ang) * rz);
-    },
-    32,
-    4
-  );
-  const waistBand = new THREE.Mesh(waistBandGeo, ribbonMat);
-  waistBand.position.copy(waistCenter);
-  waistBand.castShadow = true;
-  root.add(waistBand);
+  let lastProgress = -1;
+  root.userData.updateWrap = (progress) => {
+    if (Math.abs(progress - lastProgress) < 0.0005) return;
+    lastProgress = progress;
 
-  // Wrapping assembly animation updater (0..1)
-  root.userData.updateWrap = (progress, time = 0) => {
-    animatedSheets.forEach((item, idx) => {
-      const p = easeOutCubic(smoothRange(progress, item.delay, Math.min(1, item.delay + 0.62)));
-      const gentleSway = Math.sin(time * 1.05 + idx * 0.7) * 0.008 * p;
+    const backP = easeOutCubic(smoothRange(progress, 0.0, 0.65));
+    backMesh.scale.set(0.35 + 0.65 * backP, Math.max(0.05, backP), 0.4 + 0.6 * backP);
 
-      if (item.kind === 'sheet') {
-        item.mesh.scale.set(0.3 + 0.7 * p, Math.max(0.05, p), 0.4 + 0.6 * p);
-        item.mesh.rotation.z = item.targetRot.z * (0.45 + 0.55 * p) + gentleSway;
-      } else if (item.kind === 'skirt') {
-        item.mesh.scale.set(0.4 + 0.6 * p, Math.max(0.05, p), 0.4 + 0.6 * p);
-        item.mesh.rotation.z = item.targetRot.z * p;
-      } else {
-        const pop = easeOutBack(p, 0.75);
-        item.mesh.scale.setScalar(Math.max(0.02, pop));
-      }
-    });
+    const skirtP = easeOutCubic(smoothRange(progress, 0.08, 0.72));
+    skirtPivot.scale.set(0.45 + 0.55 * skirtP, Math.max(0.05, skirtP), 0.45 + 0.55 * skirtP);
 
-    const bowP = easeOutBack(smoothRange(progress, 0.36, 0.98), 1.1) * 1.18;
-    bowGroup.scale.setScalar(Math.max(0.001, bowP));
-    bowGroup.rotation.z = Math.sin(time * 1.3) * 0.015 * Math.min(1, bowP);
-    waistBand.scale.set(Math.max(0.01, bowP), Math.max(0.01, bowP), Math.max(0.01, bowP));
+    const collarP = easeOutBack(smoothRange(progress, 0.16, 0.82), 0.7);
+    collarPivot.scale.setScalar(Math.max(0.02, collarP));
+
+    const bowP = easeOutBack(smoothRange(progress, 0.36, 0.98), 1.05) * 1.18;
+    bowPivot.scale.setScalar(Math.max(0.001, bowP));
   };
 
+  root.userData.updateWrap(0);
   return root;
 }
 
@@ -316,37 +153,31 @@ function buildCurvedSheetGeometry(widthBot, widthTop, height, cupDepth, waveAmp)
       const w = THREE.MathUtils.lerp(widthBot, widthTop, Math.pow(v, 0.78));
       const x = s * w * 0.5;
       const y = v * height;
-      // Forward concave paper cradle + soft organic paper pleat wave
       const cup = (s * s - 0.35) * cupDepth * Math.pow(v, 0.65);
       const pleat = Math.sin(s * Math.PI * 2.5) * waveAmp * Math.pow(v, 1.1);
       const backLean = -Math.pow(v, 1.45) * 0.28;
-      const z = cup + pleat + backLean;
-      target.set(x, y, z);
+      target.set(x, y, cup + pleat + backLean);
     },
-    22,
-    26
+    12,
+    14
   );
 }
 
 function buildRolledPaperConeGeometry(rBot, rTop, length, turns = 1.25) {
-  // Authentic overlapping spiral cornet cone (not a closed cylinder—has a visible overlapping paper seam!)
   return buildParametricGeometry(
     (u, v, target) => {
       const theta = u * Math.PI * 2 * turns;
-      // Diagonal top cut like a folded square newspaper sheet rolled into a cornet!
       const diagonalCut = 0.78 + 0.22 * Math.cos(u * Math.PI * 2 - 0.6);
       const y = v * length * diagonalCut;
-      const spiralLayerOffset = u * 0.014;
-      const r = THREE.MathUtils.lerp(rBot, rTop, v * diagonalCut) + spiralLayerOffset;
+      const r = THREE.MathUtils.lerp(rBot, rTop, v * diagonalCut) + u * 0.014;
       target.set(Math.cos(theta) * r, y, Math.sin(theta) * r);
     },
-    30,
-    18
+    16,
+    10
   );
 }
 
 function buildHangingRolledTubeGeometry(rTop, rBot, length, turns = 1.22) {
-  // Grows downward (-Y) from waist with an overlapping rolled newspaper edge
   return buildParametricGeometry(
     (u, v, target) => {
       const theta = u * Math.PI * 2 * turns;
@@ -355,62 +186,54 @@ function buildHangingRolledTubeGeometry(rTop, rBot, length, turns = 1.22) {
       const r = THREE.MathUtils.lerp(rTop, rBot, v) + u * 0.012;
       target.set(Math.cos(theta) * r, y, Math.sin(theta) * r);
     },
-    28,
-    16
+    16,
+    9
   );
 }
 
 function buildFoldedCuffLoopGeometry(width, height, foldRadius) {
-  // Sculptural U-folded paper collar cuff visible directly beneath the front Gerberas!
   return buildParametricGeometry(
     (u, v, target) => {
-      const archAngle = (u - 0.5) * Math.PI * 1.45; // Open U-channel loop
+      const archAngle = (u - 0.5) * Math.PI * 1.45;
       const flare = 0.32 + 0.68 * Math.pow(v, 0.72);
       const rx = width * 0.5 * flare;
       const rz = foldRadius * flare;
       const lipTurn = Math.sin(v * Math.PI) * 0.04;
-      const x = Math.sin(archAngle) * rx;
-      const y = v * height * (0.85 + 0.15 * Math.cos(archAngle));
-      const z = Math.cos(archAngle) * rz + lipTurn;
-      target.set(x, y, z);
+      target.set(
+        Math.sin(archAngle) * rx,
+        v * height * (0.85 + 0.15 * Math.cos(archAngle)),
+        Math.cos(archAngle) * rz + lipTurn
+      );
     },
-    24,
-    18
+    14,
+    10
   );
 }
 
-function createPinkGoldPullBow(ribbonMat) {
-  const bow = new THREE.Group();
+function createMergedPinkGoldPullBow(ribbonMat) {
+  const parts = [];
+  const dummy = new THREE.Object3D();
 
-  // Single 3D pinched satin ribbon puff-loop geometry
   const loopGeo = buildParametricGeometry(
     (u, v, target) => {
-      // u across ribbon width [0,1], v around loop [0,1] from knot -> apex -> back to knot
       const s = u - 0.5;
       const loopTheta = v * Math.PI;
-      // Pinched narrow at knot (v=0 and v=1), full ribbon width at outer puff apex (v=0.5)
       const pinch = 0.22 + 0.78 * Math.sin(loopTheta);
       const ribbonW = 0.105 * pinch;
-
-      // Teardrop 3D puff loop curve
       const reach = Math.sin(loopTheta) * 0.265;
       const loft = Math.sin(loopTheta * 2) * 0.055 * (v < 0.5 ? 1 : -1) + Math.sin(loopTheta) * 0.045;
       const dome = (0.25 - s * s) * 0.03 * Math.sin(loopTheta);
-
       target.set(s * ribbonW, loft + dome, reach);
     },
-    10,
-    24
+    6,
+    14
   );
 
-  // 15 lush florist pull-bow loops radiating in a full rosette hemisphere
   const loopConfigs = [
-    // Inner crown puff loops
     { az: -0.9, pitch: -0.35, roll: 0.2, scale: 0.88 },
     { az: -0.3, pitch: -0.45, roll: -0.1, scale: 0.92 },
     { az: 0.3, pitch: -0.42, roll: 0.15, scale: 0.90 },
     { az: 0.9, pitch: -0.32, roll: -0.2, scale: 0.88 },
-    // Mid rosette ring
     { az: -1.42, pitch: -0.05, roll: 0.25, scale: 1.05 },
     { az: -0.95, pitch: 0.08, roll: -0.18, scale: 1.08 },
     { az: -0.45, pitch: 0.04, roll: 0.12, scale: 1.04 },
@@ -418,7 +241,6 @@ function createPinkGoldPullBow(ribbonMat) {
     { az: 0.52, pitch: 0.06, roll: 0.16, scale: 1.06 },
     { az: 1.02, pitch: 0.05, roll: -0.22, scale: 1.08 },
     { az: 1.44, pitch: -0.04, roll: -0.25, scale: 1.04 },
-    // Lower puff loops
     { az: -1.15, pitch: 0.42, roll: 0.3, scale: 0.98 },
     { az: -0.52, pitch: 0.48, roll: 0.1, scale: 1.02 },
     { az: 0.22, pitch: 0.45, roll: -0.12, scale: 1.00 },
@@ -426,23 +248,34 @@ function createPinkGoldPullBow(ribbonMat) {
   ];
 
   loopConfigs.forEach((cfg) => {
-    const holder = new THREE.Group();
-    holder.rotation.set(cfg.pitch, cfg.az, cfg.roll);
-    const m = new THREE.Mesh(loopGeo, ribbonMat);
-    m.scale.setScalar(cfg.scale);
-    m.castShadow = true;
-    m.receiveShadow = true;
-    holder.add(m);
-    bow.add(holder);
+    dummy.position.set(0, 0, 0);
+    dummy.rotation.set(cfg.pitch, cfg.az, cfg.roll);
+    dummy.scale.setScalar(cfg.scale);
+    dummy.updateMatrix();
+    parts.push({ geometry: loopGeo, matrix: dummy.matrix.clone() });
   });
 
-  // Central pinched satin knot
-  const knot = new THREE.Mesh(new THREE.SphereGeometry(0.055, 14, 12), ribbonMat);
-  knot.scale.set(1.15, 0.9, 0.85);
-  knot.position.z = 0.03;
-  bow.add(knot);
+  const knotGeo = new THREE.SphereGeometry(0.055, 8, 7);
+  dummy.position.set(0, 0, 0.03);
+  dummy.rotation.set(0, 0, 0);
+  dummy.scale.set(1.15, 0.9, 0.85);
+  dummy.updateMatrix();
+  parts.push({ geometry: knotGeo, matrix: dummy.matrix.clone() });
 
-  // Angled flowing satin ribbon tails (visible hanging down-right and out-right/left in the photo!)
+  // Waist band offset relative to bow position (-0.04, -0.79, 0.55) -> waist center (0, -0.78, 0.26)
+  const waistBandGeo = buildParametricGeometry(
+    (u, v, target) => {
+      const ang = u * Math.PI * 2;
+      target.set(Math.cos(ang) * 0.24, (v - 0.5) * 0.085, Math.sin(ang) * 0.20);
+    },
+    20,
+    2
+  );
+  parts.push({
+    geometry: waistBandGeo,
+    matrix: new THREE.Matrix4().makeTranslation(0.034, 0.01, -0.245),
+  });
+
   const tailSpecs = [
     { len: 0.44, width: 0.10, rotZ: 0.36, rotX: 0.16, wave: 0.035 },
     { len: 0.38, width: 0.095, rotZ: 0.78, rotX: 0.22, wave: 0.03 },
@@ -453,46 +286,44 @@ function createPinkGoldPullBow(ribbonMat) {
     const tailGeo = buildParametricGeometry(
       (u, v, target) => {
         const s = u - 0.5;
-        // V-shaped swallowtail notch at the very tip (v near 1)
-        const notchDepth = 1 - Math.abs(s) * 2; // 1 at center, 0 at edges
+        const notchDepth = 1 - Math.abs(s) * 2;
         const effectiveLen = ts.len - (v > 0.85 ? ((v - 0.85) / 0.15) * 0.045 * notchDepth : 0);
-        const y = -v * effectiveLen;
-        const x = s * ts.width * (0.55 + 0.45 * Math.min(1, v * 3.5));
-        const z = Math.sin(v * Math.PI * 1.6) * ts.wave + 0.035;
-        target.set(x, y, z);
+        target.set(
+          s * ts.width * (0.55 + 0.45 * Math.min(1, v * 3.5)),
+          -v * effectiveLen,
+          Math.sin(v * Math.PI * 1.6) * ts.wave + 0.035
+        );
       },
-      10,
-      18
+      6,
+      10
     );
-    const tailMesh = new THREE.Mesh(tailGeo, ribbonMat);
-    tailMesh.rotation.z = ts.rotZ;
-    tailMesh.rotation.x = ts.rotX;
-    tailMesh.castShadow = true;
-    bow.add(tailMesh);
+    dummy.position.set(0, 0, 0);
+    dummy.rotation.set(ts.rotX, 0, ts.rotZ);
+    dummy.scale.set(1, 1, 1);
+    dummy.updateMatrix();
+    parts.push({ geometry: tailGeo, matrix: dummy.matrix.clone() });
   });
 
-  // Helical curly pink ribbon ringlets on the left side of the bow (full 3D ribbon twist!)
   for (let c = 0; c < 2; c++) {
     const curlGeo = buildParametricGeometry(
       (u, v, target) => {
         const s = (u - 0.5) * 0.052;
-        const turns = 2.2;
-        const ang = v * Math.PI * 2 * turns;
+        const ang = v * Math.PI * 2 * 2.2;
         const r = 0.048 * (1 - v * 0.25);
         const cx = -0.15 - v * 0.22;
         const cy = -0.02 - v * 0.11 + Math.sin(ang) * r + Math.cos(ang) * s * 0.5;
         const cz = 0.06 + Math.cos(ang) * r - Math.sin(ang) * s * 0.5;
         target.set(cx + s * 0.7, cy, cz);
       },
-      8,
-      36
+      5,
+      20
     );
-    const curl = new THREE.Mesh(curlGeo, ribbonMat);
-    curl.rotation.z = (c - 0.5) * 0.28;
-    curl.position.y = c * -0.03;
-    curl.castShadow = true;
-    bow.add(curl);
+    dummy.position.set(0, c * -0.03, 0);
+    dummy.rotation.set(0, 0, (c - 0.5) * 0.28);
+    dummy.scale.set(1, 1, 1);
+    dummy.updateMatrix();
+    parts.push({ geometry: curlGeo, matrix: dummy.matrix.clone() });
   }
 
-  return bow;
+  return new THREE.Mesh(mergeTransformedGeometries(parts, true, false), ribbonMat);
 }

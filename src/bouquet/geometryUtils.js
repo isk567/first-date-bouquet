@@ -105,6 +105,80 @@ export function buildTaperedStemGeometry(points, radiusBottom = 0.032, radiusTop
   return geometry;
 }
 
+/**
+ * Merges an array of { geometry, matrix, color? } into a single BufferGeometry to minimize draw calls on mobile.
+ */
+export function mergeTransformedGeometries(items, includeUV = true, includeColor = false) {
+  const positions = [];
+  const normals = [];
+  const uvs = [];
+  const colors = [];
+  const indices = [];
+
+  const v = new THREE.Vector3();
+  const n = new THREE.Vector3();
+  const normalMat = new THREE.Matrix3();
+  const defaultColor = new THREE.Color('#ffffff');
+  let vertexOffset = 0;
+
+  for (let i = 0; i < items.length; i++) {
+    const { geometry, matrix, color } = items[i];
+    const posAttr = geometry.attributes.position;
+    const normAttr = geometry.attributes.normal;
+    const uvAttr = geometry.attributes.uv;
+    const colAttr = geometry.attributes.color;
+    const idxAttr = geometry.index;
+
+    if (matrix) normalMat.getNormalMatrix(matrix);
+    const itemCol = color || defaultColor;
+
+    for (let k = 0; k < posAttr.count; k++) {
+      v.fromBufferAttribute(posAttr, k);
+      if (matrix) v.applyMatrix4(matrix);
+      positions.push(v.x, v.y, v.z);
+
+      if (normAttr) {
+        n.fromBufferAttribute(normAttr, k);
+        if (matrix) n.applyMatrix3(normalMat).normalize();
+        normals.push(n.x, n.y, n.z);
+      } else {
+        normals.push(0, 1, 0);
+      }
+
+      if (includeUV) {
+        if (uvAttr) uvs.push(uvAttr.getX(k), uvAttr.getY(k));
+        else uvs.push(0, 0);
+      }
+
+      if (includeColor) {
+        if (colAttr) colors.push(colAttr.getX(k), colAttr.getY(k), colAttr.getZ(k));
+        else colors.push(itemCol.r, itemCol.g, itemCol.b);
+      }
+    }
+
+    if (idxAttr) {
+      const arr = idxAttr.array;
+      for (let k = 0; k < arr.length; k++) {
+        indices.push(arr[k] + vertexOffset);
+      }
+    } else {
+      for (let k = 0; k < posAttr.count; k++) {
+        indices.push(k + vertexOffset);
+      }
+    }
+
+    vertexOffset += posAttr.count;
+  }
+
+  const merged = new THREE.BufferGeometry();
+  merged.setIndex(indices);
+  merged.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  merged.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
+  if (includeUV) merged.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  if (includeColor) merged.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  return merged;
+}
+
 // Deterministic pseudo-random generator for consistent botanical uniqueness
 export function mulberry32(seed) {
   let a = seed >>> 0;
