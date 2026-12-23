@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <title>Our First Date Bouquet — Forever in Bloom</title>
+    <meta
+      name="description"
+      content="An interactive 3D botanical keepsake of the exact bouquet from our very first date — blooming forever."
+    />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,600&family=Plus+Jakarta+Sans:wght@300;400;500;600&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body data-theme="dusk">
+    <!-- WebGL 3D Canvas Host -->
+    <div id="canvas-container" aria-label="Interactive 3D First Date Bouquet"></div>
+
+    <!-- Subtle Botanical Loading Curtain -->
+    <div id="loader" class="loader">
+      <div class="loader-inner">
+        <span class="eyebrow">FIRST DATE ARCHIVE • BOTANICAL ATELIER</span>
+        <h2 class="loader-title">Gathering Every Petal…</h2>
+        <div class="loader-bar-track">
+          <div id="loader-bar" class="loader-bar-fill"></div>
+        </div>
+        <p id="loader-status" class="loader-sub">Sculpting white lilies, ivory roses & vintage newsprint</p>
+      </div>
+    </div>
+
+    <!-- Editorial Top Bar -->
+    <header class="top-bar">
+      <div class="brand-block">
+        <span id="eyebrow-date" class="eyebrow">OUR FIRST DATE • FOREVER IN BLOOM</span>
+        <h1 id="hero-title" class="hero-title">The Bouquet From Day One</h1>
+      </div>
+
+      <div class="top-actions">
+        <button id="btn-theme" class="pill-btn" type="button" title="Switch Studio Lighting">
+          <span class="dot-indicator"></span>
+          <span id="theme-label">Morning Light</span>
+        </button>
+        <button id="btn-note" class="pill-btn pill-accent" type="button">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+            <path d="M4 6h16v12H4z" />
+            <path d="m4 7 8 6 8-6" />
+          </svg>
+          <span>Read Note</span>
+        </button>
+        <button id="btn-customize" class="pill-btn" type="button" title="Personalize & Copy Gift Link">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+            <path d="M12 20h9" />
+            <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z" />
+          </svg>
+          <span>Personalize Gift</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Subtle Botanical Meaning Caption -->
+    <aside id="meaning-card" class="meaning-card" aria-live="polite">
+      <div class="meaning-header">
+        <span id="meaning-subtitle" class="meaning-subtitle">Our First Date Bouquet — Preserved Forever</span>
+      </div>
+      <p id="meaning-body" class="meaning-body">
+        Every petal, folded newspaper cone, and pink satin ribbon recreated from the bouquet of our very first date.
+      </p>
+    </aside>
+
+    <!-- Bottom Interactive Choreography & Chapter Dock -->
+    <footer class="bottom-dock">
+      <div id="chapter-pills" class="chapter-pills" role="tablist" aria-label="Inspect Bouquet Flowers"></div>
+
+      <div class="timeline-row">
+        <button id="btn-replay" class="icon-action-btn" type="button" title="Replay Building & Blooming">
+          <svg id="play-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
+            <path d="M3 3v5h5" />
+          </svg>
+          <span id="replay-label">Replay Bloom</span>
+        </button>
+
+        <div class="scrubber-wrap">
+          <div class="scrubber-meta">
+            <span id="stage-label" class="stage-label">Unfurling Vintage Newsprint…</span>
+            <span id="stage-pct" class="stage-pct">0%</span>
+          </div>
+          <input
+            id="bloom-slider"
+            class="bloom-slider"
+            type="range"
+            min="0"
+            max="1000"
+            value="0"
+            aria-label="Bouquet bloom progress"
+          />
+        </div>
+
+        <span class="orbit-hint">Drag to rotate • Scroll to zoom</span>
+      </div>
+    </footer>
+
+    <!-- Romantic Stationery Dedication Card Modal -->
+    <div id="note-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="note-heading">
+      <div class="stationery-card">
+        <button id="close-note" class="modal-close" type="button" aria-label="Close note">&times;</button>
+        <div class="wax-emblem" aria-hidden="true">✿</div>
+        <span id="note-date-line" class="stationery-eyebrow">FROM OUR VERY FIRST DATE</span>
+        <h2 id="note-heading" class="stationery-to">For My Favorite Person,</h2>
+        <p id="note-message" class="stationery-body">
+          Real flowers eventually fade, so I wanted the exact bouquet from our first date to keep blooming for you
+          forever — down to every white lily, ivory rose, gerbera daisy, folded newspaper sheet, and pink ribbon bow.
+          Thank you for making the very beginning feel unforgettable.
+        </p>
+        <div class="stationery-footer">
+          <span id="note-from" class="stationery-sign">Yours always</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Personalize & Share Gift Link Modal (Hidden when recipient opens ?gift=1 link) -->
+    <div id="customize-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="cust-title">
+      <div class="customize-card">
+        <button id="close-customize" class="modal-close" type="button" aria-label="Close">&times;</button>
+        <span class="eyebrow">GIFT LINK STUDIO</span>
+        <h2 id="cust-title" class="cust-heading">Personalize Her Bouquet Link</h2>
+        <p class="cust-desc">
+          Customize the title and tucked stationery note. Clicking <strong>Copy Gift Link</strong> encodes everything
+          into a clean shareable link (and hides the edit button when she opens it).
+        </p>
+
+        <form id="customize-form" class="cust-form">
+          <label class="cust-field">
+            <span>Her Name (optional)</span>
+            <input id="input-to" type="text" placeholder="e.g. Aisha" maxlength="50" />
+          </label>
+          <label class="cust-field">
+            <span>Date / Memory Eyebrow</span>
+            <input id="input-date" type="text" placeholder="OUR FIRST DATE • FOREVER IN BLOOM" maxlength="64" />
+          </label>
+          <label class="cust-field">
+            <span>Stationery Love Note</span>
+            <textarea id="input-msg" rows="4" maxlength="550"></textarea>
+          </label>
+          <label class="cust-field">
+            <span>Signed By</span>
+            <input id="input-from" type="text" placeholder="Yours, Intisar" maxlength="50" />
+          </label>
+
+          <div class="cust-actions">
+            <button id="btn-apply-preview" class="pill-btn" type="submit">Apply Preview</button>
+            <button id="btn-copy-link" class="pill-btn pill-accent" type="button">Copy Gift Link</button>
+          </div>
+          <p id="copy-feedback" class="copy-feedback" aria-live="polite"></p>
+        </form>
+      </div>
+    </div>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
